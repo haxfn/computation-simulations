@@ -1,121 +1,59 @@
-
-"""Works on the updation of the game state
+"""Works on the updation of the state
 """
 
-import pygame
 import numpy
 
-from src.constants import GAME_SCREEN_SIZE
+from src.rules import KINDS, rule_table
 
-from typing import Tuple
+
+def one_cell(num_cells: int) -> numpy.ndarray:
+    """A single black cell in the middle"""
+    row = numpy.zeros(num_cells, numpy.uint8)
+    row[num_cells // 2] = 1
+    return row
+
+
+def random_cells(num_cells: int, colors: int, seed: int) -> numpy.ndarray:
+    """Every color is as likely as the others. The same for the same seed"""
+    return numpy.random.default_rng(seed).integers(0, colors, num_cells, numpy.uint8)
 
 
 class Automata:
-    """The automata object
+    """A row of cells, that all change at once
     """
 
-    def __init__(self, num_iter: int, mov_iter: int, rule: Tuple[Tuple[Tuple[int, int, int], int]], init_state: Tuple[int]):
-        """The automata object, with a specific rule and state dimensions
+    def __init__(self, kind: str, number: int, init_state: numpy.ndarray, wrap: bool = True):
+        """The automata object, with a specific rule and initial state
 
         Args:
-            num_iter (int): The number of iterations to run
-            mov_iter (int): The number of iterations to show on the screen
-            rule (Tuple[Tuple[Tuple[int, int, int], int]]): The rule "dict"
-            init_state (Tuple[int]): The initial state tuple for the automata
+            kind (str): One of the KINDS of rules
+            number (int): The number of the rule
+            init_state (numpy.ndarray): The initial color of each cell
+            wrap (bool): The first and last cells are neighbours. Otherwise there are only white cells outside
         """
+        self.wrap = wrap
+        self.set_state(init_state)
+        self.set_rule(kind, number)
 
-        # The basic dimensions of the automata
-        self.num_iter = num_iter
-        self.mov_iter = mov_iter
+    def set_state(self, state: numpy.ndarray):
+        self.curr_state = numpy.array(state, numpy.uint8)
+        # with one more cell on both sides
+        self._padded = numpy.zeros(len(state) + 2, numpy.uint8)
 
-        # The rule
-        self.rule = rule
+    def set_rule(self, kind: str, number: int):
+        """The next updates use this rule, from the state that is there now"""
+        self.kind, self.number = kind, number
+        self.table = rule_table(kind, number)
+        # there is no grey with only two colors
+        numpy.minimum(self.curr_state, KINDS[kind].colors - 1, out=self.curr_state)
 
-        # State variables
-        self.curr_state = numpy.array(init_state)
-        self.state_len = len(init_state)
-        self.state_dim = (num_iter + 1, len(init_state))    # Since the initial state is also stored in history
-        self.state_history = numpy.zeros(self.state_dim)
-        self.state_history[0, :] = init_state
-        self.curr_iter = 0 + 1                              # The first iteration row
+    def update(self) -> numpy.ndarray:
+        """Moves all the cells on by one step, and returns them"""
+        padded = self._padded
+        padded[1:-1] = self.curr_state
+        padded[0] = self.curr_state[-1] if self.wrap else 0
+        padded[-1] = self.curr_state[0] if self.wrap else 0
 
-        # Assumption that the frame numbers are even
-        self.frame_len = len(rule[0][0])                    # The number of elements in the frame
-
-        # More on the dimensions of the automata for rendering on the screen
-        x, y = GAME_SCREEN_SIZE
-        min_dim = min(x // self.state_len, y // self.mov_iter)
-        self.cell_size = (min_dim, min_dim) # A square cell
-        self.screen_dim = (min_dim * self.state_len, min_dim * self.mov_iter)
-
-        # Cells surfaces
-        self.white_cell = None
-        self.black_cell = None
-        self.grey_cell = None
-
-
-
-    def draw(self, screen: pygame.Surface):
-        """Draws the moving frame on the screen
-
-        Args:
-            screen (pygame.Surface): _description_
-        """
-        for i in range(self.mov_iter):
-            for j in range(self.state_len):
-                if self.curr_iter < self.mov_iter:
-                    cell_val = self.state_history[i][j]
-                else:
-                    cell_val = self.state_history[self.curr_iter - self.mov_iter + i][j]
-
-                # HARDCODE ALERT!!!
-                if cell_val == 0:
-                    screen.blit(self.white_cell, (j * self.cell_size[0], i * self.cell_size[1]))
-                # elif cell_val == 1:
-                #     screen.blit(self.grey_cell, (j * self.cell_size[0], i * self.cell_size[1]))
-                elif cell_val == 1: #2:
-                    screen.blit(self.black_cell, (j * self.cell_size[0], i * self.cell_size[1]))
-                else:
-                    print(f"UNEXPECTED CELL VALUE {cell_val}")
-                    exit(1)
-
-        return None
-
-
-    def update(self, dt: float):
-        """Updates the state of the curr array and puts it into the states history matrix
-
-        Args:
-            dt (float): The delta time from the last frame update
-        """
-        # The number of updates per second is determined by the game FPS
-        # A simple but effective measure
-
-        temp_state = numpy.zeros(self.state_len)
-        for center in range(self.state_len):
-            curr_frame = numpy.zeros(self.frame_len)
-
-            # Assumption that the frame numbers are even
-            half_frame = self.frame_len // 2
-            for frame_shift in range(-1 * half_frame, half_frame + 1):
-                virt_index = center + frame_shift
-
-                if virt_index < 0 or virt_index >= self.state_len:
-                    pass
-                else:
-                    curr_frame[frame_shift + half_frame] = self.curr_state[virt_index]
-
-            # HARDCODE:
-            # e.g. average value of current frame
-            # curr_frame[:] = numpy.mean(curr_frame)
-
-            # Finding and applying the rule
-            for rule in self.rule:
-                if rule[0] == tuple(curr_frame):
-                    temp_state[center] = rule[1]
-
-        self.curr_state = temp_state
-        self.state_history[self.curr_iter, :] = self.curr_state
-        self.curr_iter += 1
-
-        return None
+        left, itself, right = KINDS[self.kind].weights
+        self.curr_state = self.table[left * padded[:-2] + itself * padded[1:-1] + right * padded[2:]]
+        return self.curr_state

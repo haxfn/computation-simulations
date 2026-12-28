@@ -1,60 +1,42 @@
+"""Defaults and colors
+"""
 
-import numpy
+GAME_SCREEN_SIZE = (1200, 800)
+GAME_FRAME_RATE = 60
 
-GAME_SCREEN_SIZE = (1024, 1024)
-GAME_SCREEN_COLOR = (00, 78, 78)
+# What it starts with. The menu of the web version changes these too, see web/index.html
+GAME_DEFAULT_KIND = "elementary"
+GAME_DEFAULT_RULE = 110
+GAME_DEFAULT_CELL_SIZE = 6      # in pixels
+GAME_DEFAULT_SPEED = 40         # rows in a second
 
-GAME_FRAME_RATE = 100
+GAME_MAX_CELL_SIZE = 20
+GAME_MAX_SPEED = 240
 
-GAME_DEFAULT_NUM_ITER = 500
-GAME_DEFAULT_MOV_ITER = 500
+# Below this size the lines between the cells would be all there is to see
+GAME_MIN_CELL_SIZE_FOR_GRID = 5
+GAME_GRID_OPACITY = 0.25
 
-# RULE ??
-GAME_DEFAULT_RULE = (
-                        ((1, 1, 1), 0),
-                        ((1, 1, 0), 1),
-                        ((1, 0, 1), 1),
-                        ((1, 0, 0), 0),
-                        ((0, 1, 1), 1),
-                        ((0, 1, 0), 1),
-                        ((0, 0, 1), 1),
-                        ((0, 0, 0), 0),
-                        )
+# Rules worth a look: the kind, the number, and if it should start with random cells
+GAME_PRESETS = (
+    ("elementary", 110, False),     # can compute anything a computer can
+    ("elementary", 30, False),      # looks random, from a single cell
+    ("elementary", 90, False),      # the Sierpinski triangle
+    ("elementary", 22, False),      # was labelled rule 90 here by mistake
+    ("elementary", 184, True),      # cars in traffic
+    ("totalistic", 777, False),
+    ("totalistic", 2049, False),
+    ("totalistic", 1599, False),    # settles down only after about 8280 rows
+)
 
-GAME_DEFAULT_INIT_STATE = numpy.zeros(GAME_DEFAULT_NUM_ITER)
-GAME_DEFAULT_INIT_STATE[250] = 1
-
-# TOTALISTIC CELLULAR AUTOMATON
-# GAME_DEFAULT_RULE = (
-#                         ((6/3, 6/3, 6/3), 1),
-#                         ((5/3, 5/3, 5/3), 0),
-#                         ((4/3, 4/3, 4/3), 0),
-#                         ((3/3, 3/3, 3/3), 1),
-#                         ((2/3, 2/3, 2/3), 2),
-#                         ((1/3, 1/3, 1/3), 1),
-#                         ((0/3, 0/3, 0/3), 0),
-#                         )
-
-
-# RULE 90
-# GAME_DEFAULT_RULE = (
-#                         ((1, 1, 1), 0),
-#                         ((1, 1, 0), 0),
-#                         ((1, 0, 1), 0),
-#                         ((1, 0, 0), 1),
-#                         ((0, 1, 1), 0),
-#                         ((0, 1, 0), 1),
-#                         ((0, 0, 1), 1),
-#                         ((0, 0, 0), 0),
-#                         )
-
-# RULE 2049
-# GAME_DEFAULT_RULE = (
-#                         ((6/3, 6/3, 6/3), 2),
-#                         ((5/3, 5/3, 5/3), 2),
-#                         ((4/3, 4/3, 4/3), 1),
-#                         ((3/3, 3/3, 3/3), 0),
-#                         ((2/3, 2/3, 2/3), 2),
-#                         ((1/3, 1/3, 1/3), 2),
-#                         ((0/3, 0/3, 0/3), 0),
-#                         )
+# Colors of the cells, and of the row that can be drawn on
+THEME_LIGHT = {
+    "cells": ((255, 255, 255), (138, 139, 141), (17, 17, 17)),
+    "active": (226, 92, 4),
+    "grid": (120, 126, 138),
+}
+THEME_DARK = {
+    "cells": ((7, 8, 11), (104, 110, 122), (232, 235, 241)),
+    "active": (255, 138, 43),
+    "grid": (120, 126, 138),
+}
