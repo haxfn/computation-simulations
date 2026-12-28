@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Cellular Automata</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="A row of cells, one small rule, and everything that comes out of it. Play with all 256 elementary cellular automata, and 2187 more.">
+
+    <!-- for sharing -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Cellular Automata">
+    <meta property="og:description" content="A row of cells, one small rule, and everything that comes out of it.">
+    <meta property="og:url" content="https://haxfn.pages.dev/cellular-automata/">
+    <meta property="og:image" content="https://haxfn.pages.dev/cellular-automata/preview.png">
+    <meta property="og:image:alt" content="Rule 30, a triangle full of smaller ones, from a single cell">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@0haxfn">
+    <link rel="canonical" href="https://haxfn.pages.dev/cellular-automata/">
+    <link rel="shortcut icon" href="https://haxfn.pages.dev/favicon_lncumn.ico">
+
+    <style>
+      :root {
+        color-scheme: dark;
+        --page: #07080b;
+        --ink: #e8ebf1;
+        --soft: #9aa2b1;
+        --panel: rgba(18, 20, 26, 0.88);
+        --edge: rgba(255, 255, 255, 0.14);
+        --hover: rgba(255, 255, 255, 0.09);
+        --accent: #ff8a2b;
+        --on-accent: #1a0d02;
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+        --page: #ffffff;
+        --ink: #1d212a;
+        --soft: #5b6270;
+        --panel: rgba(255, 255, 255, 0.92);
+        --edge: rgba(20, 26, 40, 0.18);
+        --hover: rgba(20, 26, 40, 0.07);
+        --accent: #c94f00;
+        --on-accent: #ffffff;
+      }
+
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; overflow: hidden; background: var(--page); }
+      body { color: var(--ink); font: 14px/1.4 Iosevka, ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+
+      #canvas {
+        display: block; position: fixed; inset: 0;
+        width: 100% !important; height: 100% !important;
+        cursor: crosshair; touch-action: none; outline: none; image-rendering: pixelated;
+      }
+
+      button, select, input { font: inherit; color: inherit; }
+      button, select {
+        min-height: 36px; padding: 0 12px; cursor: pointer;
+        background: var(--panel); border: 1px solid var(--edge); border-radius: 8px;
+      }
+      button:hover, select:hover { background-image: linear-gradient(var(--hover), var(--hover)); }
+      button[aria-pressed="true"], button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+      .bar { position: fixed; top: 12px; right: 12px; display: flex; gap: 8px; z-index: 2; }
+      .title { position: fixed; top: 12px; left: 12px; z-index: 1; padding: 0 10px; line-height: 36px; background: var(--panel); border-radius: 8px; white-space: nowrap; }
+      .about { color: var(--soft); text-underline-offset: 3px; }
+      .about:hover { color: var(--ink); }
+
+      #now { color: var(--accent); margin-left: 10px; }
+
+      #hint {
+        position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+        width: max-content; max-width: calc(100% - 28px); margin: 0; text-align: center;
+        padding: 6px 12px; border-radius: 8px; background: var(--panel);
+        color: var(--soft); pointer-events: none; transition: opacity 0.6s;
+      }
+      #hint.gone { opacity: 0; }
+
+      #menu {
+        position: fixed; top: 60px; right: 12px; z-index: 2;
+        width: 300px; max-height: calc(100% - 72px); overflow-y: auto; overscroll-behavior: contain;
+        padding: 14px 16px 16px; background: var(--panel);
+        border: 1px solid var(--edge); border-radius: 12px; backdrop-filter: blur(8px);
+      }
+      #menu[hidden] { display: none; }
+      .row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; margin-bottom: 12px; }
+      .row output { color: var(--accent); font-variant-numeric: tabular-nums; }
+      .row input[type="range"] { grid-column: 1 / -1; width: 100%; height: 22px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+      .row select { background: transparent; max-width: 170px; }
+      .row select option { background: var(--page); color: var(--ink); }
+
+      fieldset { margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
+      fieldset.choice { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+      fieldset.choice legend { float: left; padding: 0; }
+      .options { display: flex; border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; }
+      .options label { position: relative; cursor: pointer; }
+      .options input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+      .options span { display: block; padding: 6px 10px; }
+      .options label:hover span { background: var(--hover); }
+      .options input:checked + span { background: var(--accent); color: var(--on-accent); }
+      .options input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: -3px; }
+
+      /* one button for each case of the rule: the cells above, and what comes out of them */
+      #table { display: flex; justify-content: space-between; margin: 0 0 14px; }
+      #table button { display: grid; justify-items: center; gap: 3px; min-height: 0; padding: 5px 2px; background: transparent; border-color: transparent; }
+      #table button:hover { border-color: var(--edge); }
+      #table .cells, #table .out { display: flex; }
+      #table .sum { line-height: 11px; font-size: 12px; color: var(--soft); }
+      #table i { flex: none; width: 9px; height: 9px; margin: 0 -1px -1px 0; border: 1px solid var(--soft); background: var(--page); }
+      #table .out i { width: 15px; height: 15px; border-color: var(--accent); }
+      #table i[data-color="1"] { background: color-mix(in srgb, var(--ink) 50%, var(--page)); }
+      #table i[data-color="2"] { background: var(--ink); }
+      #table .out i[data-color="1"] { background: color-mix(in srgb, var(--accent) 50%, var(--page)); }
+      #table .out i[data-color="2"] { background: var(--accent); }
+
+      input[type="number"] {
+        width: 84px; min-height: 32px; padding: 0 8px; text-align: right;
+        color: var(--accent); background: transparent; border: 1px solid var(--edge); border-radius: 8px;
+      }
+
+      .end { display: flex; gap: 8px; margin-top: 12px; }
+      .end button { flex: 1 1 auto; background: transparent; }
+
+      /* on a phone the menu sits at the bottom, with the rows still in view */
+      @media (max-width: 560px) {
+        #menu { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 52%; }
+        .options span { padding: 8px 10px; }
+      }
+      /* no space for all of the buttons */
+      @media (max-width: 480px) { #fullscreen { display: none; } }
+      @media (max-width: 420px) { #now { display: none; } }
+      @media (prefers-reduced-motion: reduce) { #hint { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <canvas id="canvas" role="img" aria-label="Rows of cells, each made from the one above it" oncontextmenu="event.preventDefault()"></canvas>
+
+    <div class="title"><a class="about" id="about" href="https://haxfn.pages.dev/projects/cellular-automata/">Cellular Automata</a><span id="now"></span></div>
+
+    <div class="bar">
+      <button type="button" id="pause" aria-pressed="false">Pause</button>
+      <button type="button" id="fullscreen" aria-pressed="false">Full screen</button>
+      <button type="button" id="menu-button" aria-expanded="false" aria-controls="menu">Menu</button>
+    </div>
+
+    <form id="menu" aria-label="Settings" hidden>
+      <div class="row">
+        <label for="preset">Show</label>
+        <!-- same order as GAME_PRESETS in src/constants.py -->
+        <select id="preset">
+          <option value="elementary 110 one">110, computes</option>
+          <option value="elementary 30 one">30, chaos</option>
+          <option value="elementary 90 one">90, Sierpinski</option>
+          <option value="elementary 22 one">22</option>
+          <option value="elementary 184 random">184, traffic</option>
+          <option value="totalistic 777 one">777, three colors</option>
+          <option value="totalistic 2049 one">2049, three colors</option>
+          <option value="totalistic 1599 one">1599, three colors</option>
+          <option value="" hidden>Your own</option>
+        </select>
+      </div>
+      <fieldset class="choice">
+        <legend>Colors</legend>
+        <div class="options">
+          <label><input type="radio" name="kind" value="elementary"><span>Two</span></label>
+          <label><input type="radio" name="kind" value="totalistic"><span>Three</span></label>
+        </div>
+      </fieldset>
+      <div class="row">
+        <label for="rule">Rule</label><input type="number" id="rule-number" min="0" step="1" aria-label="Number of the rule">
+        <input type="range" id="rule" min="0" step="1">
+      </div>
+      <div id="table" role="group" aria-label="What each case turns into"></div>
+      <fieldset class="choice">
+        <legend>Drawing</legend>
+        <div class="options">
+          <label><input type="radio" name="drawing" value="live"><span>Live</span></label>
+          <label><input type="radio" name="drawing" value="instant"><span>Instant</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="choice">
+        <legend>First row</legend>
+        <div class="options">
+          <label><input type="radio" name="start" value="one"><span>One cell</span></label>
+          <label><input type="radio" name="start" value="random"><span>Random</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="choice">
+        <legend>Edges</legend>
+        <div class="options">
+          <label><input type="radio" name="edges" value="wrap"><span>Joined</span></label>
+          <label><input type="radio" name="edges" value="empty"><span>Empty</span></label>
+        </div>
+      </fieldset>
+      <div class="row">
+        <label for="cell">Cell size</label><output for="cell"></output>
+        <input type="range" id="cell" min="1" max="20" step="1">
+      </div>
+      <div class="row">
+        <label for="speed">Speed</label><output for="speed"></output>
+        <input type="range" id="speed" min="1" max="240" step="1">
+      </div>
+      <fieldset class="choice">
+        <legend>Theme</legend>
+        <div class="options">
+          <label><input type="radio" name="theme" value="auto"><span>Auto</span></label>
+          <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+          <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+        </div>
+      </fieldset>
+      <div class="end">
+        <button type="button" id="restart">Restart</button>
+        <button type="button" id="reset">Reset to defaults</button>
+      </div>
+    </form>
+
+    <p id="hint" role="status">Loading Python, 10 MB the first time…</p>
+
+    <script type="module">
+      const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
+
+      const DEFAULTS = {
+        kind: 'elementary', rule: 110, drawing: 'live', start: 'one', edges: 'wrap',
+        cell: 6, speed: 40, theme: 'auto',
+      };
+      const STORE = 'cellular-automata:settings';
+      const HINT = 'Draw cells on the orange row, or open the menu';
+      const get = (id) => document.getElementById(id);
+      const canvas = get('canvas'), menu = get('menu'), hint = get('hint');
+
+      let settings = { ...DEFAULTS };
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORE)) || {};
+        for (const key in DEFAULTS)
+          if (typeof saved[key] === typeof DEFAULTS[key]) settings[key] = saved[key];
+      } catch { /* nothing saved, or not allowed to look */ }
+      const save = () => {
+        try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch { /* same */ }
+      };
+
+      let game = null, paused = false; // the Game object of src/game.py, once it is there
+
+      // ---- rules, the same as in src/rules.py
+      const KINDS = { elementary: { colors: 2, cases: 8 }, totalistic: { colors: 3, cases: 7 } };
+      const ruleCount = () => KINDS[settings.kind].colors ** KINDS[settings.kind].cases;
+      const outcome = (number, of) => Math.floor(number / KINDS[settings.kind].colors ** of) % KINDS[settings.kind].colors;
+      // full is 1 with two colors, and 2 with three
+      const shade = (color) => (settings.kind === 'elementary' ? 2 * color : color);
+      const NAMES = ['empty', 'half full', 'full'];
+
+      function makeTable() {
+        const { cases } = KINDS[settings.kind];
+        get('table').replaceChildren(...Array.from({ length: cases }, (_, i) => {
+          const of = cases - 1 - i, button = document.createElement('button');
+          button.type = 'button';
+          button.innerHTML = settings.kind === 'elementary'
+            ? `<span class="cells">${[4, 2, 1].map((bit) => `<i data-color="${of & bit ? 2 : 0}"></i>`).join('')}</span>`
+            : `<span class="sum">${of}</span>`;
+          button.innerHTML += '<span class="out"><i></i></span>';
+          button.addEventListener('click', () => {
+            const { colors } = KINDS[settings.kind], now = outcome(settings.rule, of);
+            change('rule', settings.rule + ((now + 1) % colors - now) * colors ** of);
+          });
+          button.dataset.of = of;
+          return button;
+        }));
+      }
+      function showTable() {
+        for (const button of get('table').children) {
+          const of = Number(button.dataset.of), color = shade(outcome(settings.rule, of));
+          button.querySelector('.out i').dataset.color = color;
+          const cells = settings.kind === 'elementary'
+            ? [4, 2, 1].map((bit) => NAMES[of & bit ? 2 : 0]).join(', ') : `three cells that add up to ${of}`;
+          button.setAttribute('aria-label', `${cells}: turns ${NAMES[color]}`);
+          button.title = `Turns ${NAMES[color]}`;
+        }
+      }
+
+      // ---- theme: follows the page around this one, then the site, then the device
+      const deviceLight = matchMedia('(prefers-color-scheme: light)');
+      function outerBody() {
+        try { return window.parent !== window ? window.parent.document.body : null; }
+        catch { return null; } // a page from somewhere else
+      }
+      function isLight() {
+        if (settings.theme !== 'auto') return settings.theme === 'light';
+        const outer = outerBody();
+        if (outer?.classList.contains('quarto-dark')) return false;
+        if (outer?.classList.contains('quarto-light')) return true;
+        try {
+          const site = localStorage.getItem('quarto-color-scheme');
+          if (site) return site !== 'alternate';
+        } catch { /* not allowed to look */ }
+        return deviceLight.matches;
+      }
+      function applyTheme() {
+        document.documentElement.dataset.theme = isLight() ? 'light' : 'dark';
+        game?.set_light(isLight());
+      }
+      deviceLight.addEventListener('change', applyTheme);
+      if (outerBody())
+        new MutationObserver(applyTheme).observe(outerBody(), { attributes: true, attributeFilter: ['class'] });
+
+      // ---- settings to the page, and to the Python code
+      const CHOICES = ['kind', 'drawing', 'start', 'edges', 'theme'];
+      function show() {
+        get('rule').max = get('rule-number').max = ruleCount() - 1;
+        get('rule').value = settings.rule;
+        if (document.activeElement !== get('rule-number')) get('rule-number').value = settings.rule;
+        get('now').textContent = `rule ${settings.rule}`;
+        showTable();
+        for (const id of ['cell', 'speed']) get(id).value = settings[id];
+        document.querySelector('output[for="cell"]').value = settings.cell;
+        document.querySelector('output[for="speed"]').value = `${settings.speed} rows/s`;
+        for (const name of CHOICES)
+          menu.querySelector(`input[name="${name}"][value="${settings[name]}"]`).checked = true;
+        const preset = `${settings.kind} ${settings.rule} `;
+        get('preset').value = [...get('preset').options].find((o) => o.value.startsWith(preset))?.value ?? '';
+        get('speed').disabled = get('pause').disabled = settings.drawing === 'instant';
+        get('pause').setAttribute('aria-pressed', paused);
+      }
+      const applyRule = () => game?.set_rule(settings.kind, settings.rule);
+      const apply = {
+        kind: applyRule,
+        rule: applyRule,
+        drawing: () => game?.set_instant(settings.drawing === 'instant'),
+        start: () => game?.set_random_start(settings.start === 'random'),
+        edges: () => game?.set_wrap(settings.edges === 'wrap'),
+        cell: () => game?.set_cell_size(settings.cell),
+        speed: () => game?.set_speed(settings.speed),
+        theme: applyTheme,
+      };
+      function change(key, value) {
+        settings[key] = value;
+        if (key === 'kind') {
+          settings.rule = Math.min(settings.rule, ruleCount() - 1);
+          makeTable();
+        }
+        apply[key]();
+        save();
+        show();
+      }
+      function choosePreset(value) {
+        const [kind, rule, start] = value.split(' ');
+        change('kind', kind);
+        change('rule', Number(rule));
+        change('start', start);
+        restart();
+      }
+
+      const limited = (id, value) => Math.min(get(id).max, Math.max(get(id).min, value));
+      for (const id of ['rule', 'cell', 'speed'])
+        get(id).addEventListener('input', () => change(id, Number(get(id).value)));
+      get('rule-number').addEventListener('input', () => {
+        if (get('rule-number').value !== '')
+          change('rule', Math.round(limited('rule-number', Number(get('rule-number').value))));
+      });
+      get('rule-number').addEventListener('blur', show);
+      for (const name of CHOICES)
+        for (const input of menu.querySelectorAll(`input[name="${name}"]`))
+          input.addEventListener('change', () => change(name, input.value));
+      get('preset').addEventListener('change', () => choosePreset(get('preset').value));
+      menu.addEventListener('submit', (event) => event.preventDefault());
+
+      // ---- buttons
+      function toggleMenu(open = menu.hidden) {
+        menu.hidden = !open;
+        get('menu-button').setAttribute('aria-expanded', open);
+      }
+      function togglePause(value = !paused) {
+        paused = value;
+        game?.set_paused(paused);
+        show();
+      }
+      const restart = () => { game?.restart(); togglePause(false); };
+      const toggleFullscreen = () => (document.fullscreenElement
+        ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+      ).catch(() => {}); // the browser may refuse
+      get('menu-button').addEventListener('click', () => toggleMenu());
+      get('pause').addEventListener('click', () => togglePause());
+      get('restart').addEventListener('click', restart);
+      get('reset').addEventListener('click', () => {
+        for (const key in DEFAULTS) change(key, DEFAULTS[key]);
+        restart();
+      });
+      if (document.fullscreenEnabled) get('fullscreen').addEventListener('click', toggleFullscreen);
+      else get('fullscreen').remove(); // iPhones do not have it
+      document.addEventListener('fullscreenchange', () =>
+        get('fullscreen')?.setAttribute('aria-pressed', !!document.fullscreenElement));
+
+      // ---- keys, the same as on the desktop
+      const other = (key, one, two) => change(key, settings[key] === one ? two : one);
+      const nextRule = (by) => change('rule', (settings.rule + by + ruleCount()) % ruleCount());
+      const presets = [...get('preset').options].map((option) => option.value).filter(Boolean);
+      const KEYS = {
+        arrowright: () => nextRule(1),
+        arrowleft: () => nextRule(-1),
+        arrowup: () => change('speed', limited('speed', Math.ceil(settings.speed * 1.25))),
+        arrowdown: () => change('speed', limited('speed', Math.floor(settings.speed / 1.25))),
+        '=': () => change('cell', limited('cell', settings.cell + 1)),
+        '+': () => change('cell', limited('cell', settings.cell + 1)),
+        '-': () => change('cell', limited('cell', settings.cell - 1)),
+        n: () => choosePreset(presets[(presets.indexOf(get('preset').value) + 1) % presets.length]),
+        t: () => other('kind', 'elementary', 'totalistic'),
+        i: () => other('drawing', 'live', 'instant'),
+        s: () => other('start', 'one', 'random'),
+        w: () => other('edges', 'wrap', 'empty'),
+        l: () => change('theme', isLight() ? 'dark' : 'light'),
+        r: restart,
+        m: () => toggleMenu(),
+        ' ': () => { if (settings.drawing === 'live') togglePause(); },
+        escape: () => { if (!menu.hidden) { toggleMenu(false); get('menu-button').focus(); } },
+      };
+      for (const type of ['keydown', 'keypress', 'keyup'])
+        window.addEventListener(type, (event) => {
+          // keeps keys away from SDL, which would take all of them
+          event.stopImmediatePropagation();
+          if (type !== 'keydown' || event.ctrlKey || event.metaKey || event.altKey) return;
+          const control = event.target.closest?.('button, select, input, a');
+          const key = event.key.toLowerCase();
+          if (key === ' ' && control) return;             // presses the button
+          if (control?.matches('select, input') && (key.startsWith('arrow') || control.matches('select, [type="number"]')) && key !== 'escape')
+            return;                                       // these need them
+          if (KEYS[key]) { KEYS[key](); event.preventDefault(); }
+        }, true);
+
+      canvas.addEventListener('pointerdown', () => hint.classList.add('gone'));
+
+      // GitHub Pages has only the app, everywhere else the page about it is next to it
+      if (!location.hostname.endsWith('.github.io')) get('about').href = '/projects/cellular-automata/';
+
+      // in a frame on another page, the link has to open outside of the frame
+      if (window.parent !== window) {
+        get('about').href = location.href;
+        get('about').textContent = 'New tab';
+        get('about').target = '_blank';
+      }
+
+      function say(text) { hint.classList.remove('gone'); hint.textContent = text; }
+
+      // ---- the browser says when it is time for the next frame, and never while out of sight
+      let inSight = true, waiting = null;
+      const nextFrame = () => new Promise((resolve) => {
+        if (inSight) requestAnimationFrame(resolve);
+        else waiting = resolve;
+      });
+      new IntersectionObserver(([entry]) => {
+        inSight = entry.isIntersecting;
+        if (inSight && waiting) { requestAnimationFrame(waiting); waiting = null; }
+      }).observe(canvas);
+
+      async function start() {
+        const files = fetch('app.zip').then((response) => {
+          if (!response.ok) throw new Error(`app.zip: ${response.status}`);
+          return response.arrayBuffer();
+        });
+        const { loadPyodide } = await import(`${PYODIDE}pyodide.mjs`);
+        const python = await loadPyodide({ packages: ['numpy', 'pygame-ce'], stdout: () => {} });
+        python.canvas.setCanvas2D(canvas);
+        python.unpackArchive(await files, 'zip');
+
+        const size = () => [Math.max(1, innerWidth), Math.max(1, innerHeight)];
+        game = python.pyimport('src.game').Game(...size());
+        for (const key in apply) apply[key]();
+        window.addEventListener('resize', () => game.set_size(...size()));
+        say(HINT);
+        setTimeout(() => hint.classList.add('gone'), 7000);
+        await game.run(nextFrame);
+      }
+
+      makeTable();
+      applyTheme();
+      show();
+      start().catch((error) => {
+        console.error(error);
+        say('This could not start. It needs a recent browser, and an internet connection.');
+      });
+    </script>
+  </body>
+</html>
